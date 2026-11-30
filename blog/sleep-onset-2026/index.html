@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How our team got 1st place in the sleep-onset track of the NeurIPS EEG/EMG Foundation Challenge 2026 | Chen Sun</title>
+<meta name="description" content="How a mixture of six families of small networks, with a personal model for each returning sleeper, predicts the seconds until sleep from a Muse headband.">
+<meta name="author" content="Chen Sun and Jesse Rong">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How our team got 1st place in the sleep-onset track of the NeurIPS EEG/EMG Foundation Challenge 2026">
+<meta property="og:description" content="How a mixture of six families of small networks, with a personal model for each returning sleeper, predicts the seconds until sleep from a Muse headband.">
+<meta property="og:url" content="https://chensun-yp.github.io/blog/sleep-onset-2026/">
+<link rel="canonical" href="https://chensun-yp.github.io/blog/sleep-onset-2026/">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap">
+<style>
+/* Layout: research-blog article. Wide left-aligned title with a result card beside it, date and author,
+   a large lede, then an 840px text column with a sticky quick-links rail. White ground, neutral greys,
+   one blue for data and one orange for "near sleep". Figures are grey rounded panels with centred captions. */
+:root{
+  --bg:#ffffff; --surface:#ffffff; --panel:#f8f9fa; --ink:#121317; --text:#45474d; --lede:#202124; --muted:#5f6368; --line:#dadce0;
+  --accent:#1a73e8; --accent-soft:#e8f0fe; --on-accent:#ffffff; --warm:#d56a0b; --warm-soft:#fef1e3; --good:#188038;
+  --b1:#f6ae6b; --b2:#fbd8b3; --b3:#c6dafc; --b4:#e4edfd;
+  --f-display:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif; --f-body:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif; --f-mono:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#202124; --surface:#202124; --panel:#292a2d; --ink:#e8eaed; --text:#bdc1c6; --lede:#e8eaed; --muted:#9aa0a6; --line:#3c4043;
+    --accent:#8ab4f8; --accent-soft:#303b52; --on-accent:#202124; --warm:#fcad70; --warm-soft:#4a3320; --good:#81c995;
+    --b1:#a85a16; --b2:#6e4321; --b3:#3b5b8f; --b4:#2b3a55; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#202124; --surface:#202124; --panel:#292a2d; --ink:#e8eaed; --text:#bdc1c6; --lede:#e8eaed; --muted:#9aa0a6; --line:#3c4043;
+  --accent:#8ab4f8; --accent-soft:#303b52; --on-accent:#202124; --warm:#fcad70; --warm-soft:#4a3320; --good:#81c995;
+  --b1:#a85a16; --b2:#6e4321; --b3:#3b5b8f; --b4:#2b3a55; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--f-body);font-size:17.5px;line-height:1.45}
+.page{max-width:1280px;margin:0 auto;padding-block:48px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (min-width:900px){.page{padding-left:max(72px,env(safe-area-inset-left,0px));padding-right:max(72px,env(safe-area-inset-right,0px))}}
+.headgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:center}
+@media (min-width:1000px){.headgrid{grid-template-columns:minmax(0,741px) 347px;justify-content:space-between}}
+h1{font:450 clamp(36px,5.7vw,72px)/1 var(--f-display);color:var(--ink);margin:0;text-wrap:balance;letter-spacing:-.01em}
+.herocard{background:#0d1230;color:#ffffff;border-radius:16px;min-height:188px;width:100%;max-width:347px;padding:22px 26px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.hc-rank{font:500 68px/1 var(--f-display);color:#8ab4f8;letter-spacing:-.02em}
+.hc-sub{font-size:16px;line-height:1.3;color:#ffffff}
+.hc-num{font:500 22px/1.3 var(--f-display);margin-top:12px;font-variant-numeric:tabular-nums;color:#ffffff}
+.hc-num small{display:block;font-size:13px;font-weight:400;color:#c4c9e6}
+.meta{margin:0;color:var(--text)}
+.meta.first{margin-top:36px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:36px;margin-top:64px}
+@media (min-width:1000px){.cols{grid-template-columns:minmax(0,840px) 248px;justify-content:space-between;margin-top:96px}}
+.main{display:flex;flex-direction:column;gap:16px;min-width:0}
+.lede{font-size:clamp(21px,2.3vw,28px);line-height:1.29;color:var(--lede);margin:0 0 16px}
+.side{order:-1;min-width:0}
+@media (min-width:1000px){.side{order:0;position:sticky;top:calc(24px + env(safe-area-inset-top,0px));align-self:start}}
+.eyebrow{font:450 14.5px/21px var(--f-display);letter-spacing:.01em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.side a{display:block;padding:12px 0;border-bottom:1px solid var(--line);color:var(--lede);text-decoration:none;font-size:15px;line-height:1.4}
+.side a:last-child{border-bottom:0}
+.side a:hover{text-decoration:underline}
+.main h2{font:450 clamp(30px,4.3vw,54px)/1.04 var(--f-display);color:var(--ink);margin:64px 0 6px;text-wrap:balance}
+p{margin:0}
+ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+strong{font-weight:500;color:var(--lede)}
+a{color:inherit;text-decoration:underline}
+figure{margin:32px 0 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.panel{background:var(--panel);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px;min-width:0}
+@media (max-width:600px){.panel{padding:16px}}
+.panel.bare{background:none;padding:0;border-radius:0}
+.panel>svg{display:block;width:100%;height:auto}
+figcaption{font-size:14.5px;line-height:21px;color:var(--muted);text-align:center;margin:8px auto 0;max-width:72ch}
+figcaption b{color:var(--muted);font-weight:500}
+.labels{font-size:14.5px;line-height:21px;color:var(--muted);margin-top:40px}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.ctl{display:flex;flex-direction:column;gap:2px;flex:1 1 220px;min-width:0;font-size:14px;color:var(--muted)}
+.ctl output,.num{color:var(--lede);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.readout{font-size:15px;line-height:1.5;background:var(--surface);border-radius:12px;padding:12px 14px;color:var(--text)}
+.readout b{font-weight:500;color:var(--lede);font-variant-numeric:tabular-nums}
+.chip{font:400 14.5px/1 var(--f-body);color:var(--lede);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.t{fill:var(--muted);font:11.5px var(--f-body)}
+.t.ink{fill:var(--ink)} .t.acc{fill:var(--accent)} .t.warmt{fill:var(--warm)}
+.b1{fill:var(--b1)} .b2{fill:var(--b2)} .b3{fill:var(--b3)} .b4{fill:var(--b4)}
+.grid{stroke:var(--line);stroke-width:1;fill:none}
+.ln-acc{stroke:var(--accent);stroke-width:2.4;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.ln-ink{stroke:var(--ink);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+.mk-ink{fill:var(--ink)} .mk-acc{fill:var(--accent)} .mk-warm{fill:var(--warm)}
+.errband{fill:var(--ink);opacity:.12}
+.flow{display:flex;flex-direction:column;gap:8px}
+.io{font-size:14px;line-height:1.3;text-align:center;border:1px dashed var(--line);border-radius:12px;padding:9px;color:var(--muted)}
+.arrow{align-self:center;color:var(--muted);font-size:14px;line-height:1}
+.fams{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:520px){.fams{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fam{font:inherit;text-align:left;color:var(--lede);background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0}
+.fam .nm{font-weight:500;font-size:15.5px;line-height:1.25}
+.fam .sh{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.fam[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.mix{display:flex;height:20px;border-radius:999px;overflow:hidden;gap:2px}
+.mix span{background:var(--b3);transition:background .2s}
+.mix span.on{background:var(--accent)}
+.detail{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:15px;line-height:1.45;background:var(--surface);border-radius:12px;padding:14px;margin:0}
+.detail dt{color:var(--muted);font-size:12.5px;line-height:1.75;text-transform:uppercase;letter-spacing:.04em}
+.detail dd{margin:0;min-width:0}
+.pl{stroke:var(--b3);stroke-width:1.4} .pd{fill:var(--accent);opacity:.75} .pm{stroke:var(--ink);stroke-width:1.6}
+g.sel .pl{stroke:var(--warm);stroke-width:2.6} g.sel .pd{fill:var(--warm);opacity:1}
+.raw{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3}
+.adj{fill:var(--accent);opacity:.85} .adj.far{fill:var(--warm)}
+.dline{stroke:var(--ink);stroke-width:2}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.tile{font:inherit;text-align:left;color:var(--lede);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0}
+.tile .q{font-weight:500;font-size:15px;line-height:1.3}
+.tile .r{font-size:14px;line-height:1.4;color:var(--text)}
+.tile[aria-pressed="false"] .r{display:none}
+.tile[aria-pressed="false"]::after{content:"Show result";font-size:13px;color:var(--accent)}
+.tile[aria-pressed="true"]{background:var(--warm-soft);border-color:transparent}
+.tile[aria-pressed="true"] .r{color:var(--lede)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:top}
+th{font-size:12.5px;font-weight:450;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+td b{font-weight:500;color:var(--lede)}
+.src{font-size:12.5px;line-height:1.4;color:var(--muted)}
+#dst tr.dim{opacity:.32}
+#dst td.sel{background:var(--surface)}
+.bd{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;line-height:1.3;background:var(--accent-soft);color:var(--lede)}
+.bd.re{background:var(--warm-soft)}
+.bd.full{background:var(--b3)}
+.scoreline{stroke:var(--accent);stroke-width:2.6;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.scoreline.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.8s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.pt{fill:var(--panel);stroke:var(--accent);stroke-width:2.4} .pt.final{fill:var(--warm);stroke:var(--warm)} .pt.fc{fill:var(--panel);stroke:var(--warm);stroke-dasharray:3 3}
+.fcline{stroke:var(--warm);stroke-width:2;stroke-dasharray:5 5;fill:none}
+/* compact pass: tighter type and spacing throughout */
+body{font-size:16.5px}
+.page{padding-block:28px 56px}
+h1{font-size:clamp(30px,4.2vw,52px);line-height:1.05}
+.herocard{min-height:132px;padding:16px 22px}
+.hc-rank{font-size:50px}
+.hc-num{font-size:19px;margin-top:6px}
+.meta.first{margin-top:18px}
+.cols{gap:24px;margin-top:28px}
+@media (min-width:1000px){.cols{margin-top:36px}}
+.main{gap:11px}
+.lede{font-size:clamp(19px,1.7vw,22px);line-height:1.35;margin:0 0 4px}
+.main h2{font-size:clamp(24px,2.6vw,34px);line-height:1.12;margin:28px 0 0}
+ul{gap:3px}
+figure{margin:10px 0 6px;gap:4px}
+.panel{padding:16px;gap:10px}
+@media (max-width:600px){.panel{padding:12px}}
+.panel.bare{padding:0}
+figcaption{font-size:13.5px;line-height:19px;margin:4px auto 0}
+.labels{margin-top:20px}
+.readout{font-size:14.5px;line-height:1.45;padding:9px 12px}
+.detail{gap:4px 12px;font-size:14.5px;padding:11px 12px}
+.tile{padding:9px 12px}
+th,td{padding:5px 10px}
+.side a{padding:8px 0}
+.chip{padding:7px 13px}
+/* figure pass: narrower, shorter, denser figures */
+figure{margin:6px 0 2px;gap:2px}
+.panel{padding:10px 12px;gap:6px;width:100%;max-width:680px;margin-inline:auto}
+@media (max-width:600px){.panel{padding:8px 10px}}
+.panel.bare{padding:0;max-width:540px}
+figcaption{font-size:13px;line-height:18px;margin:2px auto 0;max-width:680px}
+.row{gap:6px 12px}
+.ctl{font-size:13px;gap:0}
+.readout{font-size:14px;line-height:1.4;padding:6px 10px;border-radius:8px}
+.chip{padding:5px 11px;font-size:13.5px}
+.flow{gap:4px}
+.io{padding:5px 8px;font-size:13px;border-radius:8px}
+.arrow{font-size:12px;line-height:.8}
+.fams{grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+@media (max-width:760px){.fams{grid-template-columns:repeat(3,minmax(0,1fr))}.fam.per{grid-column:1/-1}}
+@media (max-width:420px){.fams{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fam{padding:7px 9px;border-radius:8px}
+.fam .nm{font-size:14px;line-height:1.2}
+.fam .sh{font-size:12px}
+.mix{height:10px}
+.detail{padding:8px 10px;font-size:14px;line-height:1.4;gap:3px 10px;border-radius:8px}
+.tiles{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}
+.tile{padding:7px 10px;gap:3px;border-radius:8px}
+.tile .q{font-size:14px;line-height:1.25}
+.tile .r{font-size:13.5px;line-height:1.35}
+table{font-size:14px}
+th,td{padding:3px 8px}
+#dst td:first-child{white-space:normal}
+.wrapt td{white-space:normal}
+.wrapt td:nth-child(3){white-space:nowrap}
+ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+/* Track 3 illustration by the challenge organizers: its own fixed colours and type */
+.track-art-2 { display:grid;grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr);align-items:stretch;gap:0;padding:14px;min-height:214px }
+.track-art-3 { display:grid;grid-template-rows:auto 1fr auto;gap:7px;min-width:0 }
+.track-art-5 { width:100%;height:166px;display:block;overflow:hidden;align-self:center }
+.track-art-7 { font:500 10px/1.4 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:#666b84 }
+.track-art-8 { display:grid;justify-items:center;align-content:center;gap:5px }
+.track-art-9 { width:44px;height:16px;display:block;overflow:visible }
+.track-art-11 { font:600 10px/1 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:#666b84;white-space:nowrap }
+.track-art-16 { font:500 10px/1.4 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:#666b84;text-align:right }
+.track-art-18 { font:600 10px/1.4 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#666b84 }
+.track-art-37 { margin:0;display:grid;border:1px solid rgba(139,93,165,.28);border-radius:12px;background:#f7f5fc;overflow:hidden }
+.track-art-38 { font:600 10px/1.4 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#7d4f97 }
+.track-art-39 { animation:om-scroll 14s linear infinite }
+.track-art-40 { animation:om-flow 3s cubic-bezier(.4,0,.6,1) infinite }
+.track-art-41 { font:600 10px/1.4 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#7d4f97;text-align:right }
+.track-art-42 { align-self:center;display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 6px }
+.track-art-43 { display:grid;grid-template-rows:repeat(4,1fr);justify-items:end;align-items:center;height:107px }
+.track-art-44 { font:500 10px/1 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;color:#666b84 }
+.track-art-45 { font:700 10px/1 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;color:#7d4f97 }
+.track-art-46 { position:relative;padding-bottom:14px }
+.track-art-47 { width:100%;height:107px;display:block }
+.track-art-48 { position:absolute;left:0;top:0;bottom:14px;width:2px;background:#8b5da5;animation:om-sweep2 4.8s cubic-bezier(.35,0,.65,1) infinite }
+.track-art-49 { position:absolute;left:43%;bottom:0;transform:translateX(-50%);font:700 10px/1.2 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:#7d4f97;white-space:nowrap }
+.track-art-50 { position:absolute;right:0;bottom:0;font:500 10px/1.2 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:#666b84 }
+.track-art-51 { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 14px;border-top:1px solid rgba(139,93,165,.22);background:#fff }
+.track-art-52 { font:700 10px/1.4 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#7d4f97 }
+@keyframes om-scroll { from { transform: translateX(0); } to { transform: translateX(-440px); } }
+@keyframes om-flow { 0% { transform: translateX(0); opacity: 0; } 16% { opacity: 1; } 78% { opacity: 1; } 100% { transform: translateX(30px); opacity: 0; } }
+@keyframes om-sweep2 { 0% { left: 0%; opacity: .3; } 76% { left: 43%; opacity: 1; } 90% { left: 43%; opacity: 1; } 92% { opacity: 0; } 100% { left: 0%; opacity: 0; } }
+[data-track-figure] { min-width: 0; aspect-ratio: 640 / 300; grid-template-rows: minmax(0, 1fr) auto; }
+[data-track-figure] > [data-figure-grid] { min-height: 0; }
+[data-track-figure] svg { max-width: 100%; display: block; }
+@media (prefers-reduced-motion: reduce){[data-track-figure] *{animation:none!important}}
+@media (prefers-reduced-motion: reduce){.scoreline.draw{animation:none;stroke-dashoffset:0}.mix span{transition:none}}
+.wrapt td:first-child{white-space:nowrap}
+th i{text-transform:none}
+
+/* Figure 2: architecture diagram drawn with the page's own colours */
+:root{--seq:#fff3c4;--seq-line:#b58900;--froz:#e8eaed}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--seq:#4a4220;--seq-line:#dcbf5a;--froz:#3c4043}}
+:root[data-theme="dark"]{--seq:#4a4220;--seq-line:#dcbf5a;--froz:#3c4043}
+.panel.wide{max-width:none}
+.archwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.archwrap svg{display:block;width:100%;min-width:660px;height:auto}
+.areg{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+.at{font:10.4px var(--f-body);fill:var(--ink)}
+.at.ttl{font-size:12px;font-weight:500}
+.at.sm{font-size:9.8px;fill:var(--muted)}
+.at.b{font-weight:500}
+.am{font-family:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;font-style:italic;fill:var(--ink)}
+.am.up{font-style:normal}
+.aw{fill:none;stroke:var(--ink);stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+.aw.thin{stroke-width:.75}
+.aw.q{stroke-width:1.5}
+.ar-ink{fill:var(--ink)} .ar-warm{fill:var(--warm)}
+.abus{fill:none;stroke:var(--warm);stroke-width:1.8;stroke-linejoin:round}
+.ad{fill:var(--ink)}
+.aenc{fill:var(--b4);stroke:var(--accent);stroke-width:1;stroke-linejoin:round}
+.aseq{fill:var(--seq);stroke:var(--seq-line);stroke-width:1}
+.aper{fill:var(--b2);stroke:var(--warm);stroke-width:1}
+.afroz{fill:var(--froz);stroke:var(--muted);stroke-width:1}
+.ahead{fill:var(--surface);stroke:var(--muted);stroke-width:1}
+.aio{fill:var(--surface);stroke:var(--ink);stroke-width:1.4}
+.abl{fill:var(--surface);stroke:var(--warm);stroke-width:1.5}
+.asig{fill:none;stroke:var(--muted);stroke-width:.8;stroke-linejoin:round}
+.awin{fill:var(--accent-soft);fill-opacity:.6;stroke:var(--accent);stroke-width:1.1}
+.hb{fill:var(--accent)} .hw{fill:var(--warm)} .hf{fill:var(--b3)}
+.htick{stroke:var(--surface);stroke-width:1.1;fill:none}
+.aband{fill:transparent;transition:fill .15s}
+.aband.on{fill:var(--accent-soft)}
+.ahit{fill:transparent;cursor:pointer}
+.ahit:hover{fill:var(--ink);fill-opacity:.04}
+.chain .st.p{background:var(--b2);border-color:var(--warm)}
+.chain + .chain{margin-top:5px}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;font-size:13px;line-height:1.3}
+.chain .st{padding:1px 7px;border:1px solid var(--muted);border-radius:4px;color:var(--ink);background:var(--surface);white-space:nowrap}
+.chain .st.e{background:var(--b4);border-color:var(--accent)}
+.chain .st.s{background:var(--seq);border-color:var(--seq-line)}
+.chain .st.z{background:var(--froz)}
+.chain .st.i{border-color:var(--ink);font-family:"Times New Roman",Times,serif;font-style:italic;font-size:14.5px;line-height:1.15}
+.chain .ar{color:var(--muted)}
+.ov{text-decoration:overline}
+.mth{font-family:"Times New Roman",Times,"Liberation Serif",serif;font-style:italic;font-size:1.08em}
+@media (prefers-reduced-motion: reduce){.aband{transition:none}}
+
+/* figures and their captions are set in Times New Roman; the running text keeps the page font */
+figure{--f-body:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;--f-display:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;--f-mono:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;font-family:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;font-size-adjust:.5}
+figure svg text:not(.am){font-size-adjust:.47}
+figure .am,figure .mth,figure .chain .st.i,figure .fam{font-size-adjust:none}
+figure .panel.bare{--f-body:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif;--f-display:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif;--f-mono:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif;font-family:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif;font-size-adjust:none}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="headgrid">
+      <h1>How our team got 1st place in the sleep-onset track of the NeurIPS EEG/EMG Foundation Challenge 2026</h1>
+      <div class="herocard" role="group" aria-label="Result: first place">
+        <span class="hc-rank">1st</span>
+        <span class="hc-sub">place · Track 3, sleep onset</span>
+        <span class="hc-num">31.59 s <small>sealed score · 211 ranked entries</small></span>
+      </div>
+    </div>
+    <p class="meta first">November 24, 2026 ·</p>
+    <p class="meta">Chen Sun and Jesse Rong, team cool_eeg_winner</p>
+  </header>
+  <div class="cols">
+    <article class="main">
+  <p class="lede">Our team, cool_eeg_winner (yes, that is the name we picked on day 1), got 1st place in the sleep-onset track of the NeurIPS EEG/EMG Foundation Challenge 2026, with a sealed score of 31.59 seconds among 211 ranked entries. The task is to predict, from a Muse headband, how many seconds remain until a person falls asleep.</p>
+
+  <figure>
+    <div class="panel bare">
+<div data-track-figure role="img" aria-label="Consumer-grade wearable EEG predicting seconds remaining until the first N2 epoch" class="track-art-37">
+<div data-figure-grid="true" class="track-art-2">
+<div class="track-art-3">
+<span class="track-art-38">Wearable EEG · 4 ch</span>
+<svg viewBox="0 0 440 192" preserveAspectRatio="none" aria-hidden="true" class="track-art-5">
+<g fill="none" stroke="#8b5da5" stroke-width="1.1" stroke-linejoin="round" vector-effect="non-scaling-stroke" class="track-art-39">
+<path fill="none" stroke="#8b5da5" stroke-width="1.1" vector-effect="non-scaling-stroke" d="M0 38 L5 37 L10 35 L15 35 L20 34 L25 33 L30 33 L35 30 L40 30 L45 28 L50 25 L55 25 L60 24 L65 21 L70 23 L75 21 L80 20 L85 20 L90 21 L95 21 L100 21 L105 20 L110 22 L115 23 L120 24 L125 24 L130 24 L135 24 L140 25 L145 26 L150 27 L155 29 L160 27 L165 28 L170 29 L175 29 L180 29 L185 29 L190 29 L195 29 L200 31 L205 31 L210 31 L215 34 L220 35 L225 34 L230 36 L235 36 L240 38 L245 38 L250 40 L255 42 L260 42 L265 44 L270 42 L275 42 L280 45 L285 41 L290 37 L295 41 L300 43 L305 35 L310 36 L315 34 L320 29 L325 22 L330 17 L335 20 L340 24 L345 27 L350 27 L355 25 L360 26 L365 26 L370 27 L375 26 L380 27 L385 29 L390 28 L395 31 L400 32 L405 32 L410 32 L415 33 L420 34 L425 34 L430 36 L435 38 L440 38 L445 37 L450 35 L455 35 L460 34 L465 33 L470 33 L475 30 L480 30 L485 28 L490 25 L495 25 L500 24 L505 21 L510 23 L515 21 L520 20 L525 20 L530 21 L535 21 L540 21 L545 20 L550 22 L555 23 L560 24 L565 24 L570 24 L575 24 L580 25 L585 26 L590 27 L595 29 L600 27 L605 28 L610 29 L615 29 L620 29 L625 29 L630 29 L635 29 L640 31 L645 31 L650 31 L655 34 L660 35 L665 34 L670 36 L675 36 L680 38 L685 38 L690 40 L695 42 L700 42 L705 44 L710 42 L715 42 L720 45 L725 41 L730 37 L735 41 L740 43 L745 35 L750 36 L755 34 L760 29 L765 22 L770 17 L775 20 L780 24 L785 27 L790 27 L795 25 L800 26 L805 26 L810 27 L815 26 L820 27 L825 29 L830 28 L835 31 L840 32 L845 32 L850 32 L855 33 L860 34 L865 34 L870 36 L875 38 L880 38"></path>
+<path fill="none" stroke="#8b5da5" stroke-width="1.1" vector-effect="non-scaling-stroke" d="M0 65 L5 66 L10 65 L15 67 L20 69 L25 69 L30 71 L35 71 L40 74 L45 75 L50 75 L55 75 L60 75 L65 76 L70 75 L75 75 L80 76 L85 76 L90 74 L95 74 L100 74 L105 74 L110 74 L115 75 L120 74 L125 74 L130 74 L135 75 L140 72 L145 75 L150 74 L155 75 L160 74 L165 74 L170 76 L175 76 L180 76 L185 77 L190 76 L195 74 L200 74 L205 79 L210 77 L215 70 L220 73 L225 75 L230 69 L235 68 L240 70 L245 66 L250 64 L255 65 L260 64 L265 63 L270 60 L275 61 L280 60 L285 59 L290 59 L295 59 L300 60 L305 59 L310 59 L315 59 L320 59 L325 60 L330 59 L335 55 L340 51 L345 52 L350 58 L355 63 L360 63 L365 64 L370 63 L375 65 L380 64 L385 64 L390 64 L395 64 L400 64 L405 63 L410 62 L415 63 L420 63 L425 63 L430 63 L435 63 L440 65 L445 66 L450 65 L455 67 L460 69 L465 69 L470 71 L475 71 L480 74 L485 75 L490 75 L495 75 L500 75 L505 76 L510 75 L515 75 L520 76 L525 76 L530 74 L535 74 L540 74 L545 74 L550 74 L555 75 L560 74 L565 74 L570 74 L575 75 L580 72 L585 75 L590 74 L595 75 L600 74 L605 74 L610 76 L615 76 L620 76 L625 77 L630 76 L635 74 L640 74 L645 79 L650 77 L655 70 L660 73 L665 75 L670 69 L675 68 L680 70 L685 66 L690 64 L695 65 L700 64 L705 63 L710 60 L715 61 L720 60 L725 59 L730 59 L735 59 L740 60 L745 59 L750 59 L755 59 L760 59 L765 60 L770 59 L775 55 L780 51 L785 52 L790 58 L795 63 L800 63 L805 64 L810 63 L815 65 L820 64 L825 64 L830 64 L835 64 L840 64 L845 63 L850 62 L855 63 L860 63 L865 63 L870 63 L875 63 L880 65"></path>
+<path fill="none" stroke="#8b5da5" stroke-width="1.1" vector-effect="non-scaling-stroke" d="M0 112 L5 108 L10 110 L15 107 L20 106 L25 105 L30 104 L35 103 L40 105 L45 104 L50 103 L55 105 L60 106 L65 104 L70 104 L75 107 L80 107 L85 108 L90 108 L95 108 L100 111 L105 109 L110 111 L115 112 L120 111 L125 111 L130 112 L135 113 L140 111 L145 112 L150 114 L155 112 L160 113 L165 114 L170 113 L175 114 L180 116 L185 116 L190 115 L195 117 L200 117 L205 118 L210 120 L215 120 L220 123 L225 122 L230 123 L235 125 L240 124 L245 128 L250 126 L255 127 L260 128 L265 130 L270 130 L275 128 L280 132 L285 128 L290 126 L295 131 L300 133 L305 124 L310 124 L315 126 L320 124 L325 120 L330 120 L335 120 L340 114 L345 108 L350 101 L355 97 L360 101 L365 107 L370 108 L375 107 L380 109 L385 109 L390 106 L395 107 L400 107 L405 108 L410 109 L415 109 L420 109 L425 110 L430 111 L435 111 L440 112 L445 108 L450 110 L455 107 L460 106 L465 105 L470 104 L475 103 L480 105 L485 104 L490 103 L495 105 L500 106 L505 104 L510 104 L515 107 L520 107 L525 108 L530 108 L535 108 L540 111 L545 109 L550 111 L555 112 L560 111 L565 111 L570 112 L575 113 L580 111 L585 112 L590 114 L595 112 L600 113 L605 114 L610 113 L615 114 L620 116 L625 116 L630 115 L635 117 L640 117 L645 118 L650 120 L655 120 L660 123 L665 122 L670 123 L675 125 L680 124 L685 128 L690 126 L695 127 L700 128 L705 130 L710 130 L715 128 L720 132 L725 128 L730 126 L735 131 L740 133 L745 124 L750 124 L755 126 L760 124 L765 120 L770 120 L775 120 L780 114 L785 108 L790 101 L795 97 L800 101 L805 107 L810 108 L815 107 L820 109 L825 109 L830 106 L835 107 L840 107 L845 108 L850 109 L855 109 L860 109 L865 110 L870 111 L875 111 L880 112"></path>
+<path fill="none" stroke="#8b5da5" stroke-width="1.1" vector-effect="non-scaling-stroke" d="M0 167 L5 166 L10 168 L15 167 L20 166 L25 167 L30 167 L35 165 L40 166 L45 166 L50 165 L55 163 L60 164 L65 165 L70 163 L75 165 L80 165 L85 166 L90 165 L95 166 L100 165 L105 167 L110 165 L115 166 L120 166 L125 164 L130 165 L135 162 L140 163 L145 161 L150 159 L155 158 L160 155 L165 154 L170 153 L175 152 L180 154 L185 153 L190 151 L195 153 L200 152 L205 153 L210 156 L215 153 L220 157 L225 164 L230 158 L235 157 L240 165 L245 168 L250 163 L255 165 L260 169 L265 169 L270 170 L275 169 L280 169 L285 171 L290 169 L295 169 L300 171 L305 169 L310 171 L315 172 L320 172 L325 172 L330 172 L335 174 L340 175 L345 175 L350 177 L355 173 L360 171 L365 167 L370 169 L375 175 L380 177 L385 179 L390 178 L395 177 L400 176 L405 175 L410 174 L415 173 L420 170 L425 170 L430 169 L435 166 L440 167 L445 166 L450 168 L455 167 L460 166 L465 167 L470 167 L475 165 L480 166 L485 166 L490 165 L495 163 L500 164 L505 165 L510 163 L515 165 L520 165 L525 166 L530 165 L535 166 L540 165 L545 167 L550 165 L555 166 L560 166 L565 164 L570 165 L575 162 L580 163 L585 161 L590 159 L595 158 L600 155 L605 154 L610 153 L615 152 L620 154 L625 153 L630 151 L635 153 L640 152 L645 153 L650 156 L655 153 L660 157 L665 164 L670 158 L675 157 L680 165 L685 168 L690 163 L695 165 L700 169 L705 169 L710 170 L715 169 L720 169 L725 171 L730 169 L735 169 L740 171 L745 169 L750 171 L755 172 L760 172 L765 172 L770 172 L775 174 L780 175 L785 175 L790 177 L795 173 L800 171 L805 167 L810 169 L815 175 L820 177 L825 179 L830 178 L835 177 L840 176 L845 175 L850 174 L855 173 L860 170 L865 170 L870 169 L875 166 L880 167"></path>
+</g>
+</svg>
+<span class="track-art-7">Muse · at home · seen + unseen participants</span>
+</div>
+<div data-figure-arrow="true" class="track-art-8">
+<svg viewBox="0 0 48 16" aria-hidden="true" class="track-art-9">
+<line x1="3" y1="8" x2="35" y2="8" stroke="rgba(139,93,165,.45)" stroke-width="1.4" stroke-linecap="round"></line>
+<path d="M34 3.4 L44 8 L34 12.6 Z" fill="#8b5da5"></path>
+<circle cx="3" cy="8" r="2.8" fill="#8b5da5" class="track-art-40"></circle>
+</svg>
+<span class="track-art-11">predict</span>
+</div>
+<div class="track-art-3">
+<span class="track-art-41">Seconds to first N2</span>
+<div class="track-art-42">
+<div class="track-art-43">
+<span class="track-art-44">Wake</span>
+<span class="track-art-44">N1</span>
+<span class="track-art-45">N2</span>
+<span class="track-art-44">N3</span>
+</div>
+<div class="track-art-46">
+<svg viewBox="0 0 200 82" preserveAspectRatio="none" aria-hidden="true" class="track-art-47">
+<g stroke="rgba(139,93,165,.16)" stroke-width="1" vector-effect="non-scaling-stroke">
+<line x1="0" y1="10" x2="200" y2="10"></line>
+<line x1="0" y1="34" x2="200" y2="34"></line>
+<line x1="0" y1="58" x2="200" y2="58"></line>
+<line x1="0" y1="76" x2="200" y2="76"></line>
+</g>
+<path d="M0 10 H26 V34 H44 V10 H58 V34 H86 V58 H132 V76 H166 V58 H200" fill="none" stroke="#8b5da5" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>
+<line x1="86" y1="0" x2="86" y2="82" stroke="#8b5da5" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"></line>
+<circle cx="86" cy="58" r="3.2" fill="#8b5da5"></circle>
+</svg>
+<div aria-hidden="true" class="track-art-48"></div>
+<span class="track-art-49">N2 onset</span>
+<span class="track-art-50">time →</span>
+</div>
+</div>
+<span class="track-art-16">onset only, not full staging</span>
+</div>
+</div>
+<div class="track-art-51">
+<span class="track-art-18">New nights from seen and unseen participants</span>
+<span class="track-art-52">W-bMAE (s) ↓</span>
+</div>
+</div>
+    </div>
+    <figcaption><b>The task.</b> Illustration from the organizers of the NeurIPS EEG/EMG Foundation Challenge 2026 (<a href="https://neural-interfaces26.github.io/tracks.html">Track 3, sleep onset</a>).</figcaption>
+  </figure>
+
+  <h2>The task and the score</h2>
+  <p>The public data hold 540 home recordings from 203 people wearing a four-electrode Muse headband. Windows of 5 seconds arrive in order, and for each one the model outputs the seconds left until the first epoch of N2 sleep, capped at 600. The score (W-bMAE) averages the absolute error within four ranges of the true time left and weights them 10, 5, 3 and 1, so a miss in the last 40 seconds costs far more than the same miss ten minutes out. Half of the score comes from new nights of known people, half from strangers. Always answering "35 seconds" scores 60.7 on the public test nights, and the organizers' reference networks do no better.</p>
+  <figure>
+    <div class="panel">
+    <svg id="f1svg" viewBox="0 0 680 132" role="img" aria-label="The four scoring ranges with their weights, and markers for a true and a predicted time"></svg>
+    <div class="row">
+      <label class="ctl" for="f1t">True time left <output id="f1to"></output><input type="range" id="f1t" min="0" max="600" step="5" value="25"></label>
+      <label class="ctl" for="f1p">Model's answer <output id="f1po"></output><input type="range" id="f1p" min="0" max="600" step="5" value="55"></label>
+    </div>
+    <div class="readout" id="f1r"></div>
+    </div>
+    <figcaption><b>Figure 1. The same miss, very different cost.</b> Move the sliders. Cost is what one window adds to its night's score, from average window shares on the 40 public test nights.</figcaption>
+  </figure>
+
+  <h2>The system: six families, one mixture</h2>
+  <p>Every 5 seconds a new window arrives, and the system does four things with it (Figure 2). Each step uses only that window and what came before it.</p>
+  <ol>
+    <li><strong>Shared networks.</strong> 74 small networks in six families each turn the stream so far into a probability distribution <i class="mth">p</i> over the time left.</li>
+    <li><strong>Personal networks.</strong> An identifier works out whether the wearer is one of 153 people it knows. If so, networks trained on that person alone give their own distribution <i class="mth">q</i>, which is blended in with a weight <i class="mth">α</i>.</li>
+    <li><strong>Mixture.</strong> The six families are averaged with fixed weights <i class="mth">w</i> into one distribution.</li>
+    <li><strong>Decoding.</strong> One number <i class="mth">ŷ</i>, the seconds until sleep, is read from that distribution.</li>
+  </ol>
+  <p>Every network outputs a probability distribution over 15 ranges of the time left, from "under 10 seconds" to "600 or more". The networks are small, 170,000 to 400,000 parameters each.</p>
+  <figure>
+    <div class="panel wide">
+    <div class="archwrap"><svg id="archsvg" viewBox="-1 -1 714 438" role="img" aria-label="Diagram of the system. One window of the EEG stream feeds six families of shared networks. An identifier recognises the person and switches on personal networks in three families. The six distributions are mixed, rescaled in the far ranges and reduced to one number by a quantile."></svg></div>
+    <div class="fams" id="fams" role="group" aria-label="Choose a family or the person slot"></div>
+    <div class="mix" id="mix" aria-hidden="true"></div>
+    <dl class="detail" id="famd"></dl>
+    </div>
+    <figcaption><b>Figure 2. The whole system on one window.</b> <i class="mth">x<sub>t</sub></i> is the current window, <i class="mth">θ</i> the personal networks of the recognised person <i class="mth">u</i>, <i class="mth">γ</i> the scaling of the far ranges and <i class="mth">Q<sub>κ</sub></i> the quantile that gives the answer. The histograms are sketches. Select a family or the person slot for details.</figcaption>
+  </figure>
+
+  <h2>The core: a personal model for each returning sleeper</h2>
+  <p>About 40 % of the variation in time to sleep is between people (Figure 3). A shared network cannot know which kind of sleeper is wearing the headband. So the system first works out who it is, and then hands part of the work to networks trained on that person alone. Known people gain about half a point. The person slot in Figure 2 has the details.</p>
+  <figure>
+    <div class="panel">
+    <svg id="f5svg" viewBox="0 0 680 190" role="img" aria-label="Time to fall asleep on each night, one column per person"></svg>
+    <div class="row"><label class="ctl" for="f5p">Person <output id="f5o"></output><input type="range" id="f5p" min="1" max="153" step="1" value="77"></label></div>
+    <div class="readout" id="f5r"></div>
+    </div>
+    <figcaption><b>Figure 3. People differ, and so do their nights.</b> Every night of the 153 multi-night people, sorted by median. Dashed line: the overall median, 11.5 minutes. Move over the plot or use the slider.</figcaption>
+  </figure>
+  <p>Two findings shaped this part.</p>
+  <ul>
+    <li><strong>Variety pays, number does not.</strong> More personal networks of a kind already present did nothing. Each new kind paid: first a pair fine-tuned from a different shared network, then transformers.</li>
+    <li><strong>Strangers lose nothing.</strong> For a person who is not in the training data the identifier's confidence stays low, every weight <i class="mth">α</i> stays near zero, and the shared mixture answers alone.</li>
+  </ul>
+
+  <h2>Decoding: from a distribution to one number</h2>
+  <p>The probability of 300 seconds or more is multiplied by a factor <i class="mth">γ</i> that falls from 2.25 at the start of a stream to 0.75 after 15 minutes, because early in a stream sleep is usually still far away. The answer is then the <i class="mth">κ</i> = 0.48 quantile, just under the median, because underestimating is cheaper when sleep is near.</p>
+
+  <h2>Data and training: 540 headband nights and public sleep datasets</h2>
+  <p>The headband release is small. Public sleep datasets are far larger but come from other devices, so each one had to earn its place. A dataset stayed only if a family trained with it beat an identical twin trained without it on the team's validation folds.</p>
+  <ul>
+    <li><strong>Only the part that looks like the task.</strong> From each outside night the team cut countdown episodes: the stretch before the first N2, and "re-onsets", where a sleeper wakes and then returns to N2.</li>
+    <li><strong>Decided per family.</strong> The feature and long-context families gain from outside data: widening the feature pool from four datasets to ten was worth about −0.04 points, mostly on people never seen. The plain raw and spectrogram families gained nothing from any of it, so they train on headband data alone.</li>
+    <li><strong>Full nights for staging only.</strong> Two headband-style datasets with sleep-stage labels train the sleep stager and the pretrained start. No external pretrained model is used anywhere.</li>
+  </ul>
+  <figure>
+    <div class="panel">
+    <div class="row" id="dsb" role="group" aria-label="Choose a family"></div>
+    <div class="tablewrap">
+      <table id="dst">
+        <thead><tr><th>Corpus</th><th>Feature</th><th>Long context</th><th>Stager, pretrained start</th></tr></thead>
+        <tbody id="dsbody"></tbody>
+      </table>
+    </div>
+    <div class="readout" id="dsr"></div>
+    </div>
+    <figcaption><b>Figure 4. Which family uses which public dataset, and how.</b> Select a family.</figcaption>
+  </figure>
+  <p>The training rests on three choices.</p>
+  <ul>
+    <li><strong>Loss follows the metric.</strong> Each window is weighted by its share of its night's score.</li>
+    <li><strong>Random stream starts.</strong> Sealed streams do not begin at the start of a recording, so training sequences start anywhere. No network is told where in the night a window sits.</li>
+    <li><strong>Trace dropping.</strong> Whole traces are removed 20 to 30 % of the time. It was the most useful regularizer.</li>
+  </ul>
+  <p>Every change was judged on ten folds that copy the sealed split: five hold out whole people, five hold out one night of a known person. The final networks were retrained on all 540 recordings.</p>
+
+  <h2>What did not work, and the result</h2>
+  <p>Once the networks were strong, about 25 rounds of hand-built additions failed. The reason is arithmetic: a correction that moves a prediction up across the 90-second line must be right 86 % of the time to break even, and the team's best add-on classifiers reached 72 %.</p>
+  <figure>
+    <div class="panel">
+    <div class="row"><button class="chip" id="f8all" type="button" aria-pressed="false"></button></div>
+    <div class="tiles" id="tiles"></div>
+    </div>
+    <figcaption><b>Figure 5. What failed.</b> Select an idea for its result.</figcaption>
+  </figure>
+  <p>The final package is <span class="num">gru_v22f_r05</span>. Forecasts from the team's folds stayed within 0.2 points of every sealed score, which made it possible to choose the last submissions without seeing their scores. Rankings are provisional until the organizers' reproducibility audit is complete.</p>
+
+  <h2>Acknowledgements</h2>
+  <p class="ack">The team thanks the challenge organizers, Muse, and the groups behind the public sleep datasets used in training. Wearanize+ data were provided (in part) by the Radboud University, Nijmegen, The Netherlands.</p>
+    </article>
+    <aside class="side" aria-label="Quick links">
+      <h2 class="eyebrow">Quick links</h2>
+      <a href="https://neural-interfaces26.github.io/">Challenge site</a>
+      <a href="https://neural-interfaces26.github.io/leaderboard.html#track-3">Leaderboard</a>
+      <a href="https://neural-interfaces26.github.io/tracks.html">Tracks and data</a>
+    </aside>
+  </div>
+</div>
+
+<script>
+const DATA={"nights":[[1.0,3.5],[3.5,3.5,4.0,8.5],[2.5,3.5,4.5,4.5],[3.0,3.5,4.0,5.5,7.0],[3.5,3.5,4.5,15.0],[4.5,5.0,16.5],[3.5,7.0],[4.0,6.5],[5.0,6.5],[5.5,6.0,8.5],[3.0,9.5],[4.0,6.0,6.5,7.0],[6.0,6.5],[5.0,5.5,7.5,8.0],[2.5,4.5,6.5,11.5,14.0],[5.5,6.5,8.5],[5.5,6.5,6.5,7.0,8.5],[4.0,6.0,8.0,10.0],[6.0,8.0],[6.0,8.0],[5.5,6.0,7.0,12.0,21.5],[7.0,7.5],[4.5,4.5,10.0,22.0],[3.5,6.0,8.5,10.0],[5.5,9.5],[5.0,10.0],[7.5,7.5,10.5],[6.5,8.5],[6.0,7.0,7.5,9.0,9.0],[5.5,10.0],[5.0,7.0,8.5,19.5],[7.0,7.0,8.5,15.5],[5.5,8.0,8.5],[5.0,8.0,14.5],[7.5,8.0,8.5,14.5],[4.5,6.5,8.5,10.0,12.5],[7.0,8.5,9.0],[3.5,8.5,13.5],[4.5,4.5,8.5,11.5,13.5],[6.5,10.5],[8.0,9.5],[6.0,8.0,9.5,10.5],[5.0,9.0,14.0],[9.0,9.0,18.5],[9.0,9.0,14.0],[6.5,8.5,9.0,9.5,15.0],[5.5,12.5],[5.0,8.0,10.5,15.0],[8.0,8.0,10.5,13.0],[3.5,9.5,23.3],[6.5,9.5,10.5],[9.5,9.5,15.9],[9.5,9.5],[7.5,11.5],[8.0,9.5,10.0,15.5],[5.5,9.5,10.0,12.0],[7.5,8.0,11.5,12.5],[8.5,10.0,10.5,12.0],[5.5,8.0,12.5,20.4],[6.0,9.5,11.0,13.0],[6.0,10.5,24.0],[7.5,14.0],[7.5,14.0],[4.0,11.0,16.5],[8.0,10.5,11.5,11.5],[7.5,10.5,11.5,20.7],[10.0,12.0],[6.0,16.0],[7.0,10.5,12.5,20.0],[8.0,10.5,12.5,13.5],[10.5,11.5,14.0],[9.5,11.5,20.0],[7.5,7.5,15.5,19.5],[4.5,11.5,14.5],[7.0,16.5],[8.5,15.3],[3.5,20.5],[9.5,12.0,17.0],[11.5,12.0,12.5,20.5],[4.0,20.5],[6.5,12.5,21.5],[9.0,12.5,21.5],[7.0,18.0],[7.5,12.5,14.0],[12.0,13.5],[8.5,9.0,13.0,13.5,19.5],[10.5,11.5,13.0,13.0,13.5],[10.0,16.0],[6.0,13.0,13.0],[9.5,16.5],[11.5,13.0,16.0],[5.5,13.0,22.3],[3.5,13.0,14.5],[9.0,12.5,14.0,16.5],[7.5,11.0,15.5,20.0],[11.5,13.5,14.5],[6.5,13.5,16.0],[6.5,10.5,17.2,17.4],[6.0,9.0,14.0,16.1,21.5],[14.0,14.0],[9.5,12.5,15.9,22.5],[7.0,21.6],[5.5,14.5,22.0],[9.0,14.5,16.5],[6.5,14.5,23.3],[11.5,13.0,16.0,24.4],[13.0,14.0,15.2,16.6],[13.5,16.7],[8.0,22.4],[12.5,18.0],[11.0,15.4,19.0],[13.0,13.5,17.5,24.9],[10.0,15.0,16.5,20.0],[10.5,15.0,15.9,18.0,20.0],[14.0,18.0],[9.5,22.7],[6.5,16.2,20.0],[14.5,18.0],[11.0,16.5,17.0],[9.0,14.5,18.5,24.5],[16.0,16.5,22.3],[15.7,16.3,16.7,23.2,23.8],[12.5,16.5,17.0,22.5],[8.5,13.0,20.5,22.5],[15.5,17.0,22.7],[9.0,11.0,17.0,23.0,23.5],[16.0,17.0,17.3],[16.5,17.8],[16.0,18.0,18.1,23.9],[12.0,14.5,18.1,19.0,20.0],[18.0,18.3],[14.0,18.0,18.8,20.8],[11.0,18.0,20.0,21.6],[13.5,18.5,20.0,23.3],[18.5,20.0],[19.1,19.5],[8.0,18.5,20.5,21.0],[16.5,19.6,19.7,22.0,22.5],[16.8,22.8],[16.5,19.8,23.5],[9.5,10.5,20.0,22.0,25.0],[15.5,24.5],[19.1,19.5,20.8,21.5],[17.0,20.3,20.5],[16.5,20.0,21.5,24.6],[17.9,23.9],[6.5,18.0,21.1,21.1,24.8],[18.0,24.5],[21.5,22.0,25.0],[13.5,22.0,23.0],[20.0,24.5],[23.0,23.3],[23.0,24.3]],"median":11.5};
+
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+function sv(tag, a, par){ const e = document.createElementNS(NS, tag); for (const k in (a||{})) e.setAttribute(k, a[k]); if (par) par.appendChild(e); return e; }
+function tx(par, x, y, s, a){ const e = sv('text', Object.assign({x, y, class:'t'}, a||{}), par); e.textContent = s; return e; }
+function h(tag, cls, html){ const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+function safe(fn){ try { fn(); } catch (err) { console.error(err); } }
+
+const FIGS = [];
+const ST = {fam:3, ds:0, tiles:[true,true,true,false,false,false], all:false};
+
+/* ---------- Figure 1: metric ---------- */
+FIGS.push(function fig1(){
+  const svg = $('#f1svg'), x = t => 20 + t/600*640, U = ' s'; svg.textContent = '';
+  const E = [0,40,90,300,600], WT = [10,5,3,1], PW = [0.0665, 0.0279, 0.0039, 0.0012], NAME = ['0–40','40–90','90–300','300–600'].map(s => s + U);
+  for (let i = 0; i < 4; i++){
+    sv('rect', {x:x(E[i]), y:44, width:x(E[i+1])-x(E[i])-2, height:36, rx:4, class:'b'+(i+1)}, svg);
+    tx(svg, (x(E[i])+x(E[i+1]))/2, 66, '×'+WT[i], {'text-anchor':'middle', class:'t ink'});
+  }
+  E.forEach(e => { sv('line', {x1:x(e), x2:x(e), y1:108, y2:113, class:'grid'}, svg); tx(svg, x(e), 126, e, {'text-anchor':'middle'}); });
+  tx(svg, 500, 126, 'true seconds until sleep', {'text-anchor':'middle'});
+  const band = sv('rect', {y:40, height:44, class:'errband'}, svg);
+  const gT = sv('g', {}, svg); sv('path', {d:'M0 42 l-7 -11 h14z', class:'mk-ink'}, gT); tx(gT, 0, 22, 'truth', {'text-anchor':'middle', class:'t ink'});
+  const gP = sv('g', {}, svg); sv('path', {d:'M0 82 l-7 11 h14z', class:'mk-acc'}, gP); tx(gP, 0, 105, 'answer', {'text-anchor':'middle', class:'t acc'});
+  const st = $('#f1t'), sp = $('#f1p');
+  function upd(){
+    const t = +st.value, p = +sp.value, i = t < 40 ? 0 : t < 90 ? 1 : t < 300 ? 2 : 3, err = Math.abs(t-p), c = (err*PW[i]).toFixed(2), cf = (err*PW[3]).toFixed(2);
+    gT.setAttribute('transform', 'translate('+x(t)+',0)'); gP.setAttribute('transform', 'translate('+x(p)+',0)');
+    band.setAttribute('x', x(Math.min(t,p))); band.setAttribute('width', Math.max(0.5, Math.abs(x(t)-x(p))));
+    $('#f1to').textContent = t + U; $('#f1po').textContent = p + U;
+    $('#f1r').innerHTML = 'Range <b>'+NAME[i]+'</b>, weight <b>'+WT[i]+'</b>. Error <b>'+err+' s</b>. This one window adds about <b>'+c+' s</b> to its night\'s score. The same error in the far range would add <b>'+cf+' s</b>.';
+  }
+  st.oninput = upd; sp.oninput = upd; upd();
+});
+
+/* ---------- Figure 2, upper part: the architecture diagram ---------- */
+/* Coordinates are those of the print figure (cm, y up, 17.8 x 10.9); 1 cm = 40 SVG units. */
+FIGS.push(function figArch(){
+  const svg = $('#archsvg'); svg.textContent = '';
+  const U = 40, PX = x => +(x*U).toFixed(1), PY = y => +((10.9-y)*U).toFixed(1);
+  const defs = sv('defs', {}, svg);
+  [['ar-i','ar-ink'],['ar-w','ar-warm']].forEach(a => {
+    const m = sv('marker', {id:a[0], viewBox:'0 0 10 10', refX:9.2, refY:5, markerWidth:6.4, markerHeight:6.4, markerUnits:'userSpaceOnUse', orient:'auto'}, defs);
+    sv('path', {d:'M0 1.2 L10 5 L0 8.8 L2.6 5 Z', class:a[1]}, m); });
+  const G = {}; ['reg','band','bus','wire','blk','txt','hit'].forEach(k => G[k] = sv('g', {}, svg));
+  const W = (pts, cls, arrow, par) => { const a = {d:'M'+pts.map(p => PX(p[0])+' '+PY(p[1])).join(' L'), class:cls||'aw'}; if (arrow) a['marker-end'] = 'url(#'+arrow+')'; return sv('path', a, par||G.wire); };
+  const A = pts => W(pts, 'aw', 'ar-i');
+  const R = (x0,y0,x1,y1,cls,rx,par) => sv('rect', {x:PX(x0), y:PY(y1), width:+((x1-x0)*U).toFixed(1), height:+((y1-y0)*U).toFixed(1), rx:rx||0, class:cls}, par||G.blk);
+  const T = (x,y,s,cls,anchor) => { const e = sv('text', {x:PX(x), y:PY(y)+3.6, class:'at'+(cls ? ' '+cls : ''), 'text-anchor':anchor||'middle'}, G.txt); e.textContent = s; return e; };
+  const dot = (x,y) => sv('circle', {cx:PX(x), cy:PY(y), r:1.9, class:'ad'}, G.wire);
+  const len = (e, est) => { let w = 0; try { w = e.getComputedTextLength(); } catch (_) {} return w || est; };
+  /* a symbol with stacked superscript and subscript: o = {b, sup, up (upright superscript), sub, sub2, acc:'bar'|'tilde', fs, a:'s'|'e'} */
+  function M(x, y, o){
+    const fs = o.fs || 11.5, ss = fs*0.7, g = sv('g', {}, G.txt);
+    const b = sv('text', {x:0, y:0, 'font-size':fs, class:'am'}, g); b.textContent = o.b;
+    const bw = len(b, o.b.length*fs*0.5), sx = +(bw+0.8).toFixed(1); let w = bw;
+    const put = (s, dy, cls) => { const t = sv('text', {x:sx, y:+dy.toFixed(1), 'font-size':+ss.toFixed(1), class:cls}, g); t.textContent = s; const tw = len(t, s.length*ss*0.55); w = Math.max(w, sx+tw); return tw; };
+    if (o.sup) put(o.sup, -fs*0.42, o.up ? 'am up' : 'am');
+    if (o.sub){ const tw = put(o.sub, fs*0.27, 'am');
+      if (o.sub2){ const t2 = sv('text', {x:+(sx+tw+0.3).toFixed(1), y:+(fs*0.27+ss*0.28).toFixed(1), 'font-size':+(ss*0.78).toFixed(1), class:'am'}, g); t2.textContent = o.sub2; w = Math.max(w, sx+tw+0.3+len(t2, 3)); } }
+    const ay = (-fs*0.57).toFixed(1);
+    if (o.acc === 'bar') sv('path', {d:'M'+(bw*0.22).toFixed(1)+' '+ay+' H'+(bw*1.0).toFixed(1), class:'aw thin'}, g);
+    if (o.acc === 'tilde') sv('path', {d:'M'+(bw*0.2).toFixed(1)+' '+ay+' q'+(bw*0.2).toFixed(2)+' '+(-fs*0.14).toFixed(2)+' '+(bw*0.4).toFixed(2)+' 0 t'+(bw*0.4).toFixed(2)+' 0', class:'aw thin'}, g);
+    const ax = o.a === 's' ? 0 : o.a === 'e' ? w : w/2;
+    g.setAttribute('transform', 'translate('+(PX(x)-ax).toFixed(1)+','+(PY(y)+fs*0.3).toFixed(1)+')');
+    return g;
+  }
+
+  /* regions and their titles */
+  [[0,5.2,2.5,10.9],[2.85,2.95,12.3,10.9],[2.85,0,12.3,2.65],[12.6,0,17.8,10.9]].forEach(r => R(r[0],r[1],r[2],r[3],'areg',8,G.reg));
+  T(0.2, 10.52, 'EEG stream', 'ttl', 'start'); T(3.05, 10.52, 'Shared networks', 'ttl', 'start');
+  T(3.05, 2.27, 'Person slot', 'ttl', 'start'); T(12.8, 10.52, 'Mixture and decoding', 'ttl', 'start');
+
+  /* the stream and the current window */
+  [[9.75,0,40,200],[9.3,130,250,20],[8.85,300,100,160],[8.4,70,330,290]].forEach(q => { let d = ''; const r = Math.PI/180;
+    for (let i = 0; i <= 150; i++){ const u = i*2.4, yy = q[0] + 0.085*Math.sin((u*8.4+q[1])*r) + 0.055*Math.sin((u*20.9+q[2])*r) + 0.035*Math.sin((u*43.5+q[3])*r); d += (i ? 'L' : 'M') + PX(0.2+u/171) + ' ' + PY(yy); }
+    sv('path', {d, class:'asig'}, G.wire); });
+  R(1.78, 8.12, 2.31, 10.03, 'awin', 3, G.wire);
+  R(0.7, 5.95, 1.7, 6.55, 'aio', 5); M(1.2, 6.25, {b:'x', sub:'t', fs:15});
+  sv('path', {d:'M'+PX(2.045)+' '+PY(8.07)+' C'+PX(2.045)+' '+PY(7.3)+' '+PX(1.2)+' '+PY(7.35)+' '+PX(1.2)+' '+PY(6.6), class:'aw', 'marker-end':'url(#ar-i)'}, G.wire);
+
+  /* trunk that carries the window to every row */
+  const xt = 5.65, yR = 9.75, yP = 8.9, yL = 8.05, yF = 6.75, yFg = 7.0, yFt = 6.5, yFp = 5.93, yin = 6.25, yS = 5.25, ySp = 4.6, yG = 3.95, yGp = 3.4, yI = 0.72, yB = 1.72, xb = 11.85, xc = 13.3;
+  W([[1.7,yin],[xt,yin]]); W([[xt,yR],[xt,yI]]);
+  [yP,yL,yF,yin,yS,ySp,yG,yGp].forEach(y => dot(xt, y));
+
+  const enc = (y, s, math) => { sv('path', {d:'M'+PX(5.95)+' '+PY(y+0.33)+' L'+PX(7.15)+' '+PY(y+0.2)+' V'+PY(y-0.2)+' L'+PX(5.95)+' '+PY(y-0.33)+' Z', class:'aenc'}, G.blk);
+    if (math) M(6.55, y, {b:s, fs:13.5}); else T(6.55, y, s); A([[xt,y],[5.95,y]]); };
+  const net = (y, s) => { R(7.8, y-0.2, 11.0, y+0.2, 'aseq', 2.5); T(9.4, y, s); };
+  const pers = (x0, y, k) => { R(x0, y-0.23, 11.0, y+0.23, 'aper', 2.5); M((x0+11.0)/2, y, {b:'θ', sub:'u', sub2:'t', fs:12.5}); };
+  const blend = y => { sv('circle', {cx:PX(xb), cy:PY(y), r:6.8, class:'abl'}, G.blk); sv('path', {d:'M'+(PX(xb)-3.3)+' '+PY(y)+' h6.6 M'+PX(xb)+' '+(PY(y)-3.3)+' v6.6', class:'aw'}, G.blk); };
+  const toBlend = (y, yp) => A([[11.0,yp],[11.45,yp],[xb-0.095,y-0.16]]);
+
+  /* R, P, L: shared networks only */
+  enc(yR, '1-D CNN'); net(yR, 'GRU'); A([[7.15,yR],[7.8,yR]]); W([[11.0,yR],[xc,yR]]);
+  enc(yP, '1-D CNN'); net(yP, 'GRU'); A([[7.15,yP],[7.8,yP]]); W([[11.0,yP],[xc,yP]]);
+  enc(yL, '2-D CNN'); net(yL, 'Transformer'); A([[7.15,yL],[7.8,yL]]); W([[11.0,yL],[xc,yL]]);
+
+  /* F: features */
+  enc(yF, 'φ', 1); net(yFg, 'GRU'); net(yFt, 'Transformer'); pers(7.8, yFp, 'F');
+  W([[7.15,yF],[7.5,yF]]); W([[7.5,yFg],[7.5,yFp]]); dot(7.5, yF);
+  A([[7.5,yFg],[7.8,yFg]]); A([[7.5,yFt],[7.8,yFt]]); A([[7.5,yFp],[7.8,yFp]]);
+  W([[11.0,yFg],[11.1,yFg],[11.35,yF]]); W([[11.0,yFt],[11.1,yFt],[11.35,yF]]); dot(11.35, yF);
+  A([[11.35,yF],[xb-0.17,yF]]); blend(yF); toBlend(yF, yFp); W([[xb+0.17,yF],[xc,yF]]);
+  M(11.54, 7.13, {b:'p', sub:'t', fs:10.5}); M(11.23, yFp+0.2, {b:'q', sub:'t', fs:10.5});
+
+  /* S: stage input */
+  enc(yS, '1-D CNN'); R(5.95, ySp-0.2, 7.15, ySp+0.2, 'afroz', 2.5); T(6.55, ySp, 'stager'); A([[xt,ySp],[5.95,ySp]]);
+  A([[7.15,ySp],[7.37,ySp],[7.37,yS-0.075]]); W([[7.15,yS],[7.295,yS]]); A([[7.445,yS],[7.8,yS]]);
+  sv('circle', {cx:PX(7.37), cy:PY(yS), r:3, class:'ahead'}, G.blk);
+  net(yS, 'GRU'); pers(7.8, ySp, 'S'); dot(7.6, yS); A([[7.6,yS],[7.6,ySp],[7.8,ySp]]);
+  A([[11.0,yS],[xb-0.17,yS]]); blend(yS); toBlend(yS, ySp); W([[xb+0.17,yS],[xc,yS]]);
+  M(11.34, yS+0.19, {b:'p', sub:'t', fs:10.5}); M(11.23, ySp+0.2, {b:'q', sub:'t', fs:10.5});
+
+  /* G: spectrogram */
+  enc(yG, '2-D CNN'); net(yG, 'GRU'); A([[7.15,yG],[7.8,yG]]); pers(5.95, yGp, 'G'); A([[xt,yGp],[5.95,yGp]]);
+  A([[11.0,yG],[xb-0.17,yG]]); blend(yG); toBlend(yG, yGp); W([[xb+0.17,yG],[xc,yG]]);
+  M(11.34, yG+0.19, {b:'p', sub:'t', fs:10.5}); M(11.23, yGp+0.2, {b:'q', sub:'t', fs:10.5});
+
+  /* person slot */
+  enc(yI, 'ι', 1);
+  R(7.85, yI-0.2, 9.35, yI+0.2, 'ahead', 2.5); T(8.6, yI, 'identifier');
+  R(9.85, yI-0.2, 11.35, yI+0.2, 'ahead', 2.5); T(10.6, yI, 'calibration');
+  A([[7.15,yI],[7.85,yI]]); A([[9.35,yI],[9.85,yI]]);
+  R(7.85, yB-0.23, 9.35, yB+0.23, 'aper', 2.5); M(8.6, yB, {b:'θ', sub:'u', fs:12.5});
+  [['{',-0.25],['}',0.27]].forEach(c => { const e = sv('text', {x:PX(8.6+c[1]), y:PY(yB)+4.2, 'font-size':13, 'text-anchor':'middle', class:'am up'}, G.txt); e.textContent = c[0]; });
+  A([[8.6,yI+0.2],[8.6,yB-0.23]]); M(8.69, (yI+yB)/2-0.02, {b:'u', sub:'t', a:'s'});
+  W([[8.6,yB+0.23],[8.6,yGp-0.25]], 'abus', 'ar-w', G.bus);
+  W([[11.35,yI],[xb,yI],[xb,yF-0.17]], 'abus', null, G.bus);
+  [[yG,'G'],[yS,'S'],[yF,'F']].forEach(q => { W([[xb,q[0]-0.5],[xb,q[0]-0.19]], 'abus', 'ar-w', G.bus); M(xb+0.09, q[0]-0.44, {b:'α', sub:'t', a:'s'}); });
+
+  /* mixture */
+  [[yR,'R'],[yP,'P'],[yL,'L'],[yF,'F',1],[yS,'S',1],[yG,'G',1]].forEach(q => M(12.68, q[0]+0.21, {b:'p', sub:'t', acc:q[2] ? 'tilde' : null}));
+  W([[xc,yG],[xc,yR]]);
+  const yh = 9.2, yhh = 6.5, yq = 3.8, xm = 16.22, HX = 14.98, xq = HX + 7*0.172 + 0.068;
+  dot(xc, yh); A([[xc,yh],[13.66,yh]]); R(13.66, yh-0.25, 14.56, yh+0.25, 'ahead', 5); A([[14.56,yh],[14.82,yh]]);
+  const sg = sv('text', {x:PX(14.11), y:PY(yh)+4.2, 'text-anchor':'middle'}, G.txt);
+  [['Σ','am up',14,0,0],['k','am',8.5,3.6,0.4],['w','am',12.5,-3.6,1.6],['k','am',8.5,3.6,0.4]].forEach(q => { const t = sv('tspan', {class:q[1], 'font-size':q[2], dy:q[3], dx:q[4]}, sg); t.textContent = q[0]; });
+
+  const H0 = [0.05,0.088,0.151,0.252,0.415,0.629,0.78,0.755,0.566,0.377,0.252,0.201,0.252,0.214,0.151], HF = {11:0.362, 12:0.453, 13:0.385, 14:0.272};
+  const hist = y => { R(14.82, y-0.53, 17.62, y+0.53, 'ahead', 4); W([[14.92,y-0.41],[17.52,y-0.41]], 'aw thin', null, G.blk); };
+  const bar = (i, y, hh, cls, dx, w) => R(HX+i*0.172+(dx||0), y-0.41, HX+i*0.172+(dx||0)+(w||0.125), y-0.41+hh, cls);
+  hist(yh); H0.forEach((v,i) => bar(i, yh, v, 'hb')); M(14.86, yh+0.72, {b:'p', sub:'t', acc:'bar', a:'s'});
+  hist(yhh); H0.forEach((v,i) => { if (i < 11) bar(i, yhh, v, 'hb'); else { bar(i, yhh, HF[i], 'hw'); W([[HX+i*0.172, yhh-0.41+v],[HX+i*0.172+0.125, yhh-0.41+v]], 'htick', null, G.blk); } });
+  hist(yq); H0.forEach((v,i) => { const hh = HF[i] || v; if (i < 7) bar(i, yq, hh, 'hb'); else if (i > 7) bar(i, yq, hh, 'hf'); else { bar(i, yq, hh, 'hb', 0, 0.068); bar(i, yq, hh, 'hf', 0.068, 0.057); } });
+  W([[xq,yq-0.47],[xq,yq+0.47]], 'aw q', null, G.blk);
+  const pill = (y, w) => R(xm-w/2, y-0.21, xm+w/2, y+0.21, 'ahead', 8.4);
+  W([[xm,yh-0.53],[xm,8.06]]); pill(7.85, 0.9); M(xm, 7.85, {b:'× γ', sub:'t', fs:12.5}); A([[xm,7.64],[xm,yhh+0.53]]);
+  W([[xm,yhh-0.53],[xm,5.36]]); pill(5.15, 0.8); M(xm, 5.15, {b:'Q', sub:'κ', fs:12.5}); A([[xm,4.94],[xm,yq+0.53]]);
+  A([[xq,yq-0.53],[xq,2.5]]); R(xq-0.5, 1.9, xq+0.5, 2.5, 'aio', 5); M(xq, 2.2, {b:'ŷ', sub:'t', fs:15});
+
+  /* legend */
+  [['encoder','e'],['sequence model','aseq'],['personal','aper'],['frozen','afroz'],['blend','b']].forEach((q,i) => { const y = 4.42 - i*0.62;
+    if (q[1] === 'e') sv('path', {d:'M'+PX(0.2)+' '+PY(y+0.19)+' L'+PX(0.8)+' '+PY(y+0.12)+' V'+PY(y-0.12)+' L'+PX(0.2)+' '+PY(y-0.19)+' Z', class:'aenc'}, G.blk);
+    else if (q[1] === 'b'){ sv('circle', {cx:PX(0.5), cy:PY(y), r:5.6, class:'abl'}, G.blk); sv('path', {d:'M'+(PX(0.5)-2.7)+' '+PY(y)+' h5.4 M'+PX(0.5)+' '+(PY(y)-2.7)+' v5.4', class:'aw'}, G.blk); }
+    else R(0.2, y-0.14, 0.8, y+0.14, q[1], 2.5);
+    T(0.95, y, q[0], 'sm', 'start'); });
+
+  /* family rows and the person slot: name, highlight band, and a click target that selects the entry below */
+  const ROWS = [['R',yR,'Plain raw',9.37,10.13],['P',yP,'Pretrained start',8.52,9.28],['L',yL,'Long context',7.67,8.43],['F',yF,'Features',5.62,7.36],['S',yS,'Stage input',4.33,5.6],['G',yG,'Spectrogram',3.04,4.31],['person',yB,'Person slot',0.1,2.55]];
+  const parts = ROWS.map((q,i) => {
+    const band = R(2.95, q[3], 12.2, q[4], 'aband', 5, G.band);
+    const words = q[2].split(' ');
+    if (q[0] === 'person'){ /* its title is already drawn */ }
+    else if (q[2].length > 13){ T(3.1, q[1]+0.14, words[0], 'b', 'start'); T(3.1, q[1]-0.14, words.slice(1).join(' '), 'b', 'start'); } else T(3.1, q[1], q[2], 'b', 'start');
+    const hit = R(2.95, q[3], 12.2, q[4], 'ahit', 5, G.hit); sv('title', {}, hit).textContent = q[2] + ': show details';
+    hit.addEventListener('click', () => { if (ST.pickFam) ST.pickFam(i); });
+    return [band]; });
+  ST.archSel = i => parts.forEach((p,j) => p.forEach(e => e.classList.toggle('on', j === i)));
+});
+
+/* ---------- Figure 2, lower part: the six families and the person slot, in the diagram's order ---------- */
+FIGS.push(function figFam(){
+  const E = 'e, e − <span class="ov">e</span>';
+  const F = [
+    {nm:'Plain raw', sh:0.135, reads:'The window as 7 traces, low-pass filtered at 42 Hz and compressed.',
+     ch:['i:x','e:convolutions','e:pooling','e:linear','o:'+E,'s:GRU','h:hazard head','i:p'],
+     net:'8 networks. Each predicts a hazard for every 5 s of the time left, summed into the 15 ranges.',
+     data:'Headband recordings only.'},
+    {nm:'Pretrained start', sh:0.135, reads:'The raw traces.',
+     ch:['i:x','e:convolutions','e:pooling','e:linear','o:'+E,'s:GRU','h:linear','i:p'],
+     net:'4 networks whose every layer starts from a second sleep stager and is then fine-tuned gently.',
+     data:'Start: two public datasets with sleep-stage labels (BOAS, Wearanize+). Fine-tuning: headband recordings. Alone it scores like a plain network, but its errors are the least like the others\'.'},
+    {nm:'Long context', sh:0.10, reads:'The last 120 windows (10 minutes), each turned into one token by a small 2-D CNN on its spectrogram.',
+     ch:['i:x','e:spectrogram','e:2-D CNN','e:token buffer','s:Transformer','h:linear','i:p'],
+     net:'3 networks: a 2-layer transformer over the tokens.',
+     data:'Headband recordings plus countdown episodes from public sleep datasets. It is the member least correlated with the rest; its gain sits in the last 40 seconds.'},
+    {nm:'Features', sh:0.225, reads:'413 hand-built features per window: spectra and amplitudes of 7 traces, and events such as blinks, slow eye movements and spindles.',
+     ch:['i:x','e:features φ','o:'+E,'s:GRU','&','s:Transformer','h:linear','i:p'],
+     net:'24 GRUs and 24 causal transformers. The transformers carry one third of the family.',
+     data:'Headband recordings plus countdown episodes from 10 public sleep datasets. Carries personal networks.'},
+    {nm:'Stage input', sh:0.225, reads:'The raw traces plus the stage probabilities of a frozen sleep stager.',
+     ch:['i:x','e:convolutions','e:pooling','e:linear','o:'+E,'+','z:stager','s:GRU','h:linear','i:p'],
+     net:'8 networks like the plain raw ones, with the stage inputs joined before the GRU.',
+     data:'Stager: full nights with stage labels from two public datasets (BOAS, Wearanize+); it never sees a headband recording. Countdown networks: headband recordings. Carries personal networks.'},
+    {nm:'Spectrogram', sh:0.18, reads:'Time-frequency images: log-spectrograms of 7 traces, coherency between electrode pairs, and a 20-second low-frequency spectrogram.',
+     ch:['i:x','e:spectrogram','e:2-D CNN','s:GRU','h:hazard head','i:p'],
+     net:'3 networks with a hazard output, like the plain raw family.',
+     data:'Headband recordings only. Carries personal networks.'},
+    {nm:'Person slot', per:1, sub:'in 3 families',
+     ch:['i:x','e:features ι','h:identifier','i:u','p:personal networks θ','i:q'], ch2:['h:identifier','h:calibration','i:α'],
+     rows:[['Reads', 'Coherence and spectral features of each window.'],
+       ['Layers', null],
+       ['Network', 'A logistic-regression identifier over the 153 people with two or more public nights. Each of them has ten small personal networks: six in Features, two in Spectrogram, two in Stage input.'],
+       ['Training', 'Each personal network is a copy of a shared network, fine-tuned for 20 to 40 steps on that person\'s nights only.'],
+       ['Blend', 'From 30 seconds into the stream the identifier holds a best match <i class="mth">u</i> and a confidence <i class="mth">a</i>. The family output becomes (1 − <i class="mth">α</i>) <i class="mth">p</i> + <i class="mth">α</i> <i class="mth">q</i>, with <i class="mth">α</i> = min(1, <i class="mth">c a</i>) and <i class="mth">c</i> = 1.3 in Features, 0.7 in Spectrogram, 0.5 in Stage input.']]}
+  ];
+  const chain = c => { let out = '', prev = null;
+    c.forEach(t => { if (t === '+' || t === '&'){ out += '<span class="ar">' + (t === '+' ? '+' : 'and') + '</span>'; prev = null; return; }
+      if (prev) out += '<span class="ar" aria-hidden="true">→</span>';
+      const j = t.indexOf(':'); out += '<span class="st ' + t.slice(0, j) + '">' + (t[0] === 'o' ? '[' + t.slice(j+1) + ']' : t.slice(j+1)) + '</span>'; prev = t; });
+    return '<div class="chain">' + out + '</div>'; };
+  const box = $('#fams'), mix = $('#mix'), d = $('#famd'); box.textContent = ''; mix.textContent = '';
+  F.forEach((f,i) => {
+    const b = h('button', 'fam' + (f.per ? ' per' : ''), '<span class="nm">'+f.nm+'</span><span class="sh">'+(f.per ? f.sub : '<i class="mth">w</i> = '+f.sh.toFixed(3))+'</span>'); b.type = 'button'; b.setAttribute('aria-pressed','false');
+    b.addEventListener('click', () => pick(i)); box.appendChild(b);
+    if (!f.per){ const s = h('span'); s.style.flex = f.sh + ' 0 0'; mix.appendChild(s); }
+  });
+  function pick(i){ ST.fam = i; [...box.children].forEach((b,j) => b.setAttribute('aria-pressed', j === i)); [...mix.children].forEach((s,j) => s.classList.toggle('on', j === i));
+    if (ST.archSel) ST.archSel(i);
+    const f = F[i], lay = chain(f.ch) + (f.ch2 ? chain(f.ch2) : '');
+    const rows = f.rows ? f.rows.map(r => [r[0], r[1] === null ? lay : r[1]]) : [['Reads', f.reads], ['Layers', lay], ['Network', f.net], ['Training', f.data]];
+    d.innerHTML = rows.map(r => '<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>').join(''); }
+  ST.pickFam = pick;
+  pick(ST.fam);
+});
+
+/* ---------- Figure 4: datasets ---------- */
+FIGS.push(function figData(){
+  // corpus, source, use in: feature family, long-context family, stager and pretrained start
+  const C = [
+    ['BOAS', 'OpenNeuro ds005555', 're', 'first', 'full'],
+    ['Wearanize+', 'Radboud Data Repository', 're', 'first', 'full'],
+    ['PhysioNet/CinC Challenge 2018', 'PhysioNet', 'first', 'first', ''],
+    ['HMC sleep staging', 'PhysioNet', 'first', 'first', ''],
+    ['COVISLEEP', 'Zenodo', 'first', 'first', ''],
+    ['OpenNeuro ds007181', 'OpenNeuro', 'first', 'first', ''],
+    ['Sleep-EDF Expanded', 'PhysioNet', 're', 're', ''],
+    ['Dreem DOD-H and DOD-O', 'Zenodo', 're', 're', ''],
+    ['ISRUC-Sleep', 'sleeptight.isr.uc.pt', 're', 're', ''],
+    ['EESM19', 'OpenNeuro ds005185', 'first', 're', '']
+  ];
+  const LAB = {first:'first onsets', re:'first + re-onsets', full:'full nights, staged'};
+  const V = [
+    ['Feature', 2, '<b>10 corpora</b>, <b>4,482</b> outside segments (first onsets and re-onsets) next to 540 headband nights. Loss weight 1.0 for the GRUs and 0.3 for the transformers.'],
+    ['Long context', 3, '<b>4,427</b> outside countdown episodes next to 540 headband nights.'],
+    ['Stager and pretrained start', 4, '<b>2 corpora</b>, <b>228</b> full nights with human sleep stages (128 BOAS, 100 Wearanize+). The stager never sees a headband recording.']
+  ];
+  const body = $('#dsbody'), box = $('#dsb'), rows = []; body.textContent = ''; box.textContent = '';
+  C.forEach(c => { const r = h('tr'); r.appendChild(h('td', '', '<b>' + c[0] + '</b> <span class="src">' + c[1] + '</span>'));
+    const cells = [2,3,4].map(k => { const td = h('td', '', c[k] ? '<span class="bd ' + c[k] + '">' + LAB[c[k]] + '</span>' : '<span class="src" title="not used by this family">–</span>'); r.appendChild(td); return td; });
+    body.appendChild(r); rows.push({tr:r, cells, c}); });
+  V.forEach((v,i) => { const b = h('button', 'chip', v[0]); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => pick(i)); box.appendChild(b); });
+  function pick(i){ ST.ds = i; const col = V[i][1]; [...box.children].forEach((b,j) => b.setAttribute('aria-pressed', j === i));
+    rows.forEach(r => { r.tr.classList.toggle('dim', !r.c[col]); r.cells.forEach((td,k) => td.classList.toggle('sel', col === k + 2)); });
+    $('#dsr').innerHTML = V[i][2]; }
+  pick(ST.ds);
+});
+
+/* ---------- Figure 3: people ---------- */
+FIGS.push(function figPeople(){
+  const svg = $('#f5svg'), P = DATA.nights, N = P.length, cw = 636/N, X = i => 36 + (i+0.5)*cw, Y = m => 166 - m/25*146; svg.textContent = '';
+  for (const m of [0,5,10,15,20,25]){ sv('line', {x1:36, x2:672, y1:Y(m), y2:Y(m), class:'grid'}, svg); tx(svg, 30, Y(m)+4, m, {'text-anchor':'end'}); }
+  tx(svg, 36, 12, 'minutes until sleep'); tx(svg, 672, 184, 'people, sorted by their median night', {'text-anchor':'end'});
+  sv('line', {x1:36, x2:672, y1:Y(DATA.median), y2:Y(DATA.median), class:'ln-ink'}, svg);
+  const med = v => v.length % 2 ? v[(v.length-1)/2] : (v[v.length/2-1] + v[v.length/2])/2;
+  const G = P.map((v,i) => { const g = sv('g', {}, svg); sv('line', {x1:X(i), x2:X(i), y1:Y(v[0]), y2:Y(v[v.length-1]), class:'pl'}, g);
+    v.forEach(m => sv('circle', {cx:X(i), cy:Y(m), r:1.7, class:'pd'}, g)); sv('line', {x1:X(i)-2, x2:X(i)+2, y1:Y(med(v)), y2:Y(med(v)), class:'pm'}, g); return g; });
+  const sl = $('#f5p'); let cur = -1;
+  function pick(i){ if (cur >= 0) G[cur].classList.remove('sel'); cur = i; G[i].classList.add('sel'); svg.appendChild(G[i]); const v = P[i], list = v.map(m => m.toFixed(1)).join(', '), span = (v[v.length-1]-v[0]).toFixed(1);
+    $('#f5o').textContent = (i+1) + ' of ' + N;
+    $('#f5r').innerHTML = 'This person has <b>'+v.length+' nights</b>, falling asleep after <b>'+list+'</b> minutes. Shortest to longest: <b>'+span+' minutes</b> apart.'; }
+  sl.oninput = () => pick(sl.value - 1);
+  svg.onpointermove = e => { const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left)/r.width*680, i = Math.max(0, Math.min(N-1, Math.floor((vx-36)/cw))); sl.value = i+1; pick(i); };
+  pick(sl.value - 1);
+});
+
+/* ---------- Figure 5: what failed ---------- */
+FIGS.push(function figFailed(){
+  const T = [
+    ['A second classifier for the far range (more or less than 300 s?)', 'Ranking improved by 0.01 to 0.02 AUC. The corrections it triggered damaged the 90–300 s range.'],
+    ['New physiology features (pulse, breathing, alpha intermittency, muscle tone)', 'Pulse and breathing are undetectable in most windows. The others are real but the networks already have them.'],
+    ['Frozen pretrained EEG and time-series encoders', 'Alone 46 to 49 against 33 for the mixture, and nothing added inside it.'],
+    ['An embedding of the night, learned without labels', 'Stable and recoverable from a few minutes, but it carries no information about onset.'],
+    ['Decision trees on top of the mixture', 'Worse by 0.11 to 0.22 points.'],
+    ['Carrying a per-night decoding correction across a person\'s nights', 'The ideal correction is worth 7 to 12 points, but 70 to 90 % of it belongs to the night.']
+  ];
+  const box = $('#tiles'), all = $('#f8all'); box.textContent = '';
+  const label = () => { all.setAttribute('aria-pressed', ST.all); all.textContent = ST.all ? 'Hide results' : 'Show all results'; };
+  T.forEach((t,i) => { const b = h('button', 'tile', '<span class="q">'+t[0]+'</span><span class="r">'+t[1]+'</span>'); b.type = 'button'; b.setAttribute('aria-pressed', ST.tiles[i]);
+    b.addEventListener('click', () => { ST.tiles[i] = !ST.tiles[i]; b.setAttribute('aria-pressed', ST.tiles[i]); }); box.appendChild(b); });
+  all.onclick = () => { ST.all = !ST.all; ST.tiles = ST.tiles.map(() => ST.all); [...box.children].forEach(b => b.setAttribute('aria-pressed', ST.all)); label(); };
+  label();
+});
+
+FIGS.forEach(safe);
+</script>
+</body>
+</html>
