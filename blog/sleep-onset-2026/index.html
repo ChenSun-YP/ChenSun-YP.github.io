@@ -21,7 +21,7 @@
   --bg:#ffffff; --surface:#ffffff; --panel:#f8f9fa; --ink:#121317; --text:#45474d; --lede:#202124; --muted:#5f6368; --line:#dadce0;
   --accent:#1a73e8; --accent-soft:#e8f0fe; --on-accent:#ffffff; --warm:#d56a0b; --warm-soft:#fef1e3; --good:#188038;
   --b1:#f6ae6b; --b2:#fbd8b3; --b3:#c6dafc; --b4:#e4edfd;
-  --f-display:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif; --f-body:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif; --f-mono:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif;
+  --f-display:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif; --f-body:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif; --f-mono:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
@@ -36,16 +36,16 @@
   --b1:#a85a16; --b2:#6e4321; --b3:#3b5b8f; --b4:#2b3a55; color-scheme:dark;
 }
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--text);font-family:var(--f-body);font-size:17.5px;line-height:1.45}
+body{background:var(--bg);color:var(--text);font-family:var(--f-body);font-size:17.5px;font-size-adjust:.5;line-height:1.45}
 .page{max-width:1280px;margin:0 auto;padding-block:48px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 @media (min-width:900px){.page{padding-left:max(72px,env(safe-area-inset-left,0px));padding-right:max(72px,env(safe-area-inset-right,0px))}}
 .headgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:center}
 @media (min-width:1000px){.headgrid{grid-template-columns:minmax(0,741px) 347px;justify-content:space-between}}
 h1{font:450 clamp(36px,5.7vw,72px)/1 var(--f-display);color:var(--ink);margin:0;text-wrap:balance;letter-spacing:-.01em}
 .herocard{background:#0d1230;color:#ffffff;border-radius:16px;min-height:188px;width:100%;max-width:347px;padding:22px 26px;display:flex;flex-direction:column;justify-content:center;gap:2px}
-.hc-rank{font:500 68px/1 var(--f-display);color:#8ab4f8;letter-spacing:-.02em}
+.hc-rank{font:700 68px/1 var(--f-display);color:#8ab4f8;letter-spacing:-.02em}
 .hc-sub{font-size:16px;line-height:1.3;color:#ffffff}
-.hc-num{font:500 22px/1.3 var(--f-display);margin-top:12px;font-variant-numeric:tabular-nums;color:#ffffff}
+.hc-num{font:700 22px/1.3 var(--f-display);margin-top:12px;font-variant-numeric:tabular-nums;color:#ffffff}
 .hc-num small{display:block;font-size:13px;font-weight:400;color:#c4c9e6}
 .meta{margin:0;color:var(--text)}
 .meta.first{margin-top:36px}
@@ -62,7 +62,8 @@ h1{font:450 clamp(36px,5.7vw,72px)/1 var(--f-display);color:var(--ink);margin:0;
 .main h2{font:450 clamp(30px,4.3vw,54px)/1.04 var(--f-display);color:var(--ink);margin:64px 0 6px;text-wrap:balance}
 p{margin:0}
 ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
-strong{font-weight:500;color:var(--lede)}
+strong{font-weight:700;color:var(--lede)}
+figure strong{font-weight:500}
 a{color:inherit;text-decoration:underline}
 figure{margin:32px 0 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .panel{background:var(--panel);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -276,9 +277,11 @@ th i{text-transform:none}
 .mth{font-family:"Times New Roman",Times,"Liberation Serif",serif;font-style:italic;font-size:1.08em}
 @media (prefers-reduced-motion: reduce){.aband{transition:none}}
 
-/* figures and their captions are set in Times New Roman; the running text keeps the page font */
+/* the whole page is set in Times New Roman, enlarged with font-size-adjust to the apparent size of the earlier sans-serif;
+   only the organizers' illustration (.panel.bare) keeps its own typefaces */
 figure{--f-body:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;--f-display:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;--f-mono:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;font-family:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;font-size-adjust:.5}
 figure svg text:not(.am){font-size-adjust:.47}
+.mth{font-size-adjust:none}
 figure .am,figure .mth,figure .chain .st.i,figure .fam{font-size-adjust:none}
 figure .panel.bare{--f-body:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif;--f-display:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif;--f-mono:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif;font-family:"Google Sans Flex","Figtree",Arial,Helvetica,sans-serif;font-size-adjust:none}
 </style>
